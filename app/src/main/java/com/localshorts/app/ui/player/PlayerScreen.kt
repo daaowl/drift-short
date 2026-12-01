@@ -309,6 +309,7 @@ fun PlayerScreen(
     var seekBarBounds by remember { mutableStateOf(Rect.Zero) }
     var skipFlash by remember { mutableStateOf<SkipFlash?>(null) }
     var heart by remember { mutableStateOf<HeartPop?>(null) }
+    var playFlash by remember { mutableStateOf<PlayFlash?>(null) }
     var fxId by remember { mutableIntStateOf(0) }
     // Rapid taps on the same side after a double tap keep adding to the skip, YouTube-style
     var streakSide by remember { mutableIntStateOf(0) }
@@ -349,7 +350,9 @@ fun PlayerScreen(
         val top = h * (1f - gest.pauseBand) / 2f
         val inBand = o.y in top..(h - top)
         if (!gest.pauseMiddleOnly || inBand) {
+            val willPlay = !coordinator.playing.value
             coordinator.toggle()
+            playFlash = PlayFlash(willPlay, ++fxId)
             poke++
         } else if (controlsShown && coordinator.playing.value) {
             controlsShown = false
@@ -692,6 +695,7 @@ fun PlayerScreen(
         skipFlash?.let { f -> SkipFlashOverlay(f) { if (skipFlash?.id == f.id) skipFlash = null } }
         heart?.let { hp -> HeartPopOverlay(hp, accent) { if (heart?.id == hp.id) heart = null } }
         seekPreview?.let { SeekBubble(it, accent, Modifier.align(Alignment.Center)) }
+        playFlash?.let { pf -> PlayFlashOverlay(pf, Modifier.align(Alignment.Center)) { if (playFlash?.id == pf.id) playFlash = null } }
 
         if (editing && current != null) {
             ThumbnailEditor(

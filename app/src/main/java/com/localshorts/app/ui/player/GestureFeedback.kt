@@ -202,3 +202,52 @@ fun HeartPopOverlay(pop: HeartPop, accent: Color, onDone: () -> Unit) {
             },
     )
 }
+
+/** Shown for a moment after a tap pauses or resumes: [playing] is the state the tap switched to. */
+data class PlayFlash(val playing: Boolean, val id: Int)
+
+/** Brief centred play/pause badge that pops in and fades out, so a tap always gets visible feedback. */
+@Composable
+fun PlayFlashOverlay(flash: PlayFlash, modifier: Modifier = Modifier, onDone: () -> Unit) {
+    val t = remember { Animatable(0f) }
+    LaunchedEffect(flash.id) {
+        t.snapTo(0f)
+        t.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+        onDone()
+    }
+    val v = t.value
+    val scale = if (v < 0.25f) 0.7f + (v / 0.25f) * 0.35f else 1.05f + (v - 0.25f) * 0.25f
+    val alpha = if (v < 0.4f) 1f else (1f - (v - 0.4f) / 0.6f).coerceIn(0f, 1f)
+    Box(
+        modifier
+            .size(76.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
+            }
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(Color(0x73000000)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(30.dp)) {
+            val w = size.width
+            val h = size.height
+            if (flash.playing) {
+                // Play: rounded-feel triangle, nudged right to look optically centred
+                val p = Path().apply {
+                    moveTo(w * 0.22f, h * 0.08f)
+                    lineTo(w * 0.95f, h * 0.5f)
+                    lineTo(w * 0.22f, h * 0.92f)
+                    close()
+                }
+                drawPath(p, Color.White)
+            } else {
+                // Pause: two bars
+                val bw = w * 0.26f
+                drawRoundRect(Color.White, Offset(w * 0.16f, h * 0.08f), androidx.compose.ui.geometry.Size(bw, h * 0.84f), androidx.compose.ui.geometry.CornerRadius(bw * 0.3f))
+                drawRoundRect(Color.White, Offset(w * 0.58f, h * 0.08f), androidx.compose.ui.geometry.Size(bw, h * 0.84f), androidx.compose.ui.geometry.CornerRadius(bw * 0.3f))
+            }
+        }
+    }
+}
