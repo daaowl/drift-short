@@ -12,8 +12,8 @@ android {
         applicationId = "com.localshorts.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "1.3.3"
+        versionCode = 21
+        versionName = "1.4"
     }
 
     // Fixed debug key in the repo, so every CI build installs over the previous one.

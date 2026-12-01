@@ -45,16 +45,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Every video in every folder, for folder counts and covers. */
     val library: StateFlow<List<VideoItem>> = hollow.library.videos
 
+    val collections: StateFlow<List<com.localshorts.app.data.VideoCollection>> =
+        hollow.userData.collections.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val query = MutableStateFlow("")
 
     /** The gallery list for the current folder, filter, sort and search. Never rescans. */
     val gallery: StateFlow<List<VideoItem>> = combine(
-        hollow.library.videos, settings, favourites, watchCounts, query,
-    ) { videos, s, favs, watch, q ->
+        combine(hollow.library.videos, collections) { v, c -> v to c },
+        settings, favourites, watchCounts, query,
+    ) { (videos, cols), s, favs, watch, q ->
         val needle = q.trim().lowercase(Locale.ROOT)
         var list = when {
             needle.isNotEmpty() -> videos.filter { it.name.lowercase(Locale.ROOT).contains(needle) }
             s.activeFolder.isEmpty() -> videos
+            s.activeFolder.startsWith(com.localshorts.app.data.COLLECTION_PREFIX) -> {
+                val members = cols.firstOrNull { com.localshorts.app.data.COLLECTION_PREFIX + it.id == s.activeFolder }?.ids.orEmpty()
+                videos.filter { it.id in members }
+            }
             else -> videos.filter { it.folder == s.activeFolder }
         }
         if (s.favouritesOnly) list = list.filter { it.id in favs }
@@ -65,6 +73,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             SortOrder.MOST_WATCHED -> list.sortedWith(
                 compareByDescending<VideoItem> { watch[it.id] ?: 0 }.thenByDescending { it.modified },
             )
+            SortOrder.CUSTOM -> {
+                val base = if (s.customOldest) list.sortedBy { it.modified } else list.sortedByDescending { it.modified }
+                // Start at the chosen video; if it isn't in this view, start where its date would fall
+                val start = videos.firstOrNull { it.id == s.customStart }
+                var i = base.indexOfFirst { it.id == s.customStart }
+                if (i < 0 && start != null) {
+                    i = base.indexOfFirst { if (s.customOldest) it.modified >= start.modified else it.modified <= start.modified }
+                }
+                if (i <= 0) base else base.drop(i) + base.take(i)
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -134,6 +152,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setTileGaps(on: Boolean) = viewModelScope.launch { hollow.settings.setTileGaps(on) }
     fun setJumpToTop(on: Boolean) = viewModelScope.launch { hollow.settings.setJumpToTop(on) }
     fun setGestures(g: com.localshorts.app.data.Gestures) = viewModelScope.launch { hollow.settings.setGestures(g) }
+    fun setCustomStart(id: String, oldest: Boolean = settings.value.customOldest) =
+        viewModelScope.launch { hollow.settings.setCustomStart(id, oldest) }
+    fun createCollection(name: String, firstVideo: String? = null) =
+        viewModelScope.launch { hollow.userData.createCollection(name, firstVideo) }
+    fun renameCollection(id: String, name: String) = viewModelScope.launch { hollow.userData.renameCollection(id, name) }
+    fun deleteCollection(id: String) = viewModelScope.launch {
+        if (settings.value.activeFolder == com.localshorts.app.data.COLLECTION_PREFIX + id) hollow.settings.setActiveFolder("")
+        hollow.userData.deleteCollection(id)
+    }
+    fun toggleInCollection(id: String, video: String) = viewModelScope.launch { hollow.userData.toggleInCollection(id, video) }
     fun toggleFavourite(id: String) = viewModelScope.launch { hollow.userData.toggleFavourite(id) }
     fun addWatch(id: String) = viewModelScope.launch { hollow.userData.addWatch(id) }
 

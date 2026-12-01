@@ -46,6 +46,8 @@ class SettingsRepository(private val context: Context) {
     private val kgFwd = intPreferencesKey("g_fwd")
     private val kgSeek = booleanPreferencesKey("g_seek")
     private val kgVideos = booleanPreferencesKey("g_videos")
+    private val kCustomStart = stringPreferencesKey("custom_start")
+    private val kCustomOldest = booleanPreferencesKey("custom_oldest")
     private val kgSeekZone = floatPreferencesKey("g_seek_zone")
     private val kgSeekRange = intPreferencesKey("g_seek_range")
 
@@ -78,6 +80,8 @@ class SettingsRepository(private val context: Context) {
         backdrop = enumOf(p[kBackdrop], Backdrop.RAVE),
         tileGaps = p[kGaps] ?: false,
         jumpToTop = p[kJump] ?: false,
+        customStart = p[kCustomStart] ?: "",
+        customOldest = p[kCustomOldest] ?: false,
         gestures = Gestures(
             pauseMiddleOnly = p[kgPauseMid] ?: true,
             pauseBand = (p[kgPauseBand] ?: 0.5f).coerceIn(0.2f, 0.9f),
@@ -117,6 +121,11 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBackdrop(b: Backdrop) = context.settingsStore.edit { it[kBackdrop] = b.name }
     suspend fun setTileGaps(on: Boolean) = context.settingsStore.edit { it[kGaps] = on }
     suspend fun setJumpToTop(on: Boolean) = context.settingsStore.edit { it[kJump] = on }
+    suspend fun setCustomStart(id: String, oldest: Boolean) = context.settingsStore.edit {
+        it[kCustomStart] = id
+        it[kCustomOldest] = oldest
+        it[kSort] = SortOrder.CUSTOM.name
+    }
     suspend fun setGestures(g: Gestures) = context.settingsStore.edit {
         it[kgPauseMid] = g.pauseMiddleOnly
         it[kgPauseBand] = g.pauseBand

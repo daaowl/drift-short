@@ -21,7 +21,15 @@ enum class SortOrder(val label: String) {
     OLDEST("Oldest"),
     NAME("Name"),
     MOST_WATCHED("Most watched"),
+    /** Starts the feed at a video you pick, runs to the end, then wraps around to the beginning. */
+    CUSTOM("Custom start"),
 }
+
+/** A named, in-app group of videos (like Favourites with your own name). Never moves or copies files. */
+data class VideoCollection(val id: String, val name: String, val ids: Set<String>)
+
+/** Gallery source ids for collections share the folder slot, prefixed so they never clash with folder uris. */
+const val COLLECTION_PREFIX = "col:"
 
 enum class TransitionSpeed(val label: String) { SLOW("Slow"), NORMAL("Normal"), FAST("Fast") }
 
@@ -118,6 +126,9 @@ data class Settings(
     val jumpToTop: Boolean = false,
     /** Player gestures, all editable on the Gestures page. Zone sizes are fractions of the screen. */
     val gestures: Gestures = Gestures(),
+    /** Custom start sort: the video the feed starts from, and the order it runs in (Latest or Oldest). */
+    val customStart: String = "",
+    val customOldest: Boolean = false,
     val loaded: Boolean = false,
 )
 

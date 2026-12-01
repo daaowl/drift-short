@@ -1,5 +1,6 @@
 package com.localshorts.app.ui.player
 
+import com.localshorts.app.ui.CollectionSheet
 import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -238,11 +239,13 @@ fun PlayerScreen(
     var dotsBounds by remember { mutableStateOf(Rect.Zero) }
     var speedBounds by remember { mutableStateOf(Rect.Zero) }
     var editing by remember { mutableStateOf(false) }
+    val collections by vm.collections.collectAsState()
+    var collectionSheet by remember { mutableStateOf<String?>(null) }
     var editReturnMs by remember { mutableLongStateOf(0L) }
     var scrubbing by remember { mutableStateOf(false) }
     var poke by remember { mutableIntStateOf(0) }
     var controlsShown by remember { mutableStateOf(true) }
-    val keepVisible = paused || popover != null || scrubbing
+    val keepVisible = paused || popover != null || scrubbing || collectionSheet != null
     LaunchedEffect(keepVisible, poke, entered, dominant) {
         controlsShown = true
         if (!keepVisible) {
@@ -297,10 +300,10 @@ fun PlayerScreen(
     }
 
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    val brightnessOn by rememberUpdatedState(settings.brightnessGesture && !editing)
-    val volumeOn by rememberUpdatedState(settings.volumeGesture && !editing)
+    val brightnessOn by rememberUpdatedState(settings.brightnessGesture && !editing && collectionSheet == null)
+    val volumeOn by rememberUpdatedState(settings.volumeGesture && !editing && collectionSheet == null)
     val gest = settings.gestures
-    val seekOn by rememberUpdatedState(gest.swipeSeek && !editing && popover == null && entered && !closing)
+    val seekOn by rememberUpdatedState(gest.swipeSeek && !editing && popover == null && entered && !closing && collectionSheet == null)
     val seekZone by rememberUpdatedState(gest.seekZone)
     val seekRangeS by rememberUpdatedState(gest.seekRangeS)
 
@@ -452,7 +455,7 @@ fun PlayerScreen(
             state = pager,
             beyondBoundsPageCount = 1,
             key = { videos[it].id },
-            userScrollEnabled = entered && !closing && !editing && settings.gestures.swipeVideos,
+            userScrollEnabled = entered && !closing && !editing && settings.gestures.swipeVideos && collectionSheet == null,
             flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = settleSpec(settings.transition)),
             modifier = Modifier
                 .fillMaxSize()
@@ -528,6 +531,14 @@ fun PlayerScreen(
                             onClick = {
                                 poke++
                                 popover = Popover(dotsBounds) { dismiss ->
+                                    PopoverItem(
+                                        "Add to collection\u2026",
+                                        leading = { GlyphIcon(Glyph.FOLDER, Hc.Ink, size = 18.dp) },
+                                        onClick = {
+                                            dismiss()
+                                            collectionSheet = current.id
+                                        },
+                                    )
                                     PopoverItem(
                                         "Choose thumbnail frame\u2026",
                                         leading = { GlyphIcon(Glyph.IMAGE, Hc.Ink, size = 18.dp) },
@@ -696,6 +707,18 @@ fun PlayerScreen(
         heart?.let { hp -> HeartPopOverlay(hp, accent) { if (heart?.id == hp.id) heart = null } }
         seekPreview?.let { SeekBubble(it, accent, Modifier.align(Alignment.Center)) }
         playFlash?.let { pf -> PlayFlashOverlay(pf, Modifier.align(Alignment.Center)) { if (playFlash?.id == pf.id) playFlash = null } }
+
+        collectionSheet?.let { id ->
+            CollectionSheet(
+                videoId = id,
+                collections = collections,
+                accent = accent,
+                navBottom = with(LocalDensity.current) { WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp() },
+                onToggle = { vm.toggleInCollection(it, id) },
+                onCreate = { vm.createCollection(it, id) },
+                onClose = { collectionSheet = null },
+            )
+        }
 
         if (editing && current != null) {
             ThumbnailEditor(

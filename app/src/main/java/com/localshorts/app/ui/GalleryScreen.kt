@@ -27,6 +27,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -134,6 +136,7 @@ import com.localshorts.app.MainViewModel
 import com.localshorts.app.data.Folder
 import com.localshorts.app.data.OpenStyle
 import com.localshorts.app.data.SortOrder
+import com.localshorts.app.data.COLLECTION_PREFIX
 import com.localshorts.app.data.ThumbnailLoader
 import com.localshorts.app.data.TileShape
 import com.localshorts.app.data.VideoItem
@@ -166,7 +169,9 @@ fun GalleryScreen(
     val scanning by vm.scanning.collectAsState()
     val unavailable by vm.unavailable.collectAsState()
     val thumbVersion by vm.thumbVersion.collectAsState()
+    val collections by vm.collections.collectAsState()
     val accent = LocalAccent.current
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val focus = LocalFocusManager.current
     val density = LocalDensity.current
     val haze = remember { HazeState() }
@@ -183,6 +188,10 @@ fun GalleryScreen(
     var sortBounds by remember { mutableStateOf(Rect.Zero) }
     var searching by remember { mutableStateOf(query.isNotEmpty()) }
     var panelOpen by remember { mutableStateOf(false) }
+    // Collection sheet for one video, and the collection being renamed/deleted
+    var sheetFor by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<com.localshorts.app.data.VideoCollection?>(null) }
+    val inCollection = settings.activeFolder.startsWith(COLLECTION_PREFIX)
     BackHandler(enabled = panelOpen) { panelOpen = false }
     BackHandler(enabled = searching && !panelOpen) {
         vm.query.value = ""
@@ -269,6 +278,7 @@ fun GalleryScreen(
                             scanning = scanning,
                             searching = query.isNotBlank(),
                             favourites = settings.favouritesOnly,
+                            collection = inCollection,
                             lost = settings.folders.isNotEmpty() && settings.folders.all { it.uri in unavailable },
                             accent = accent,
                             onAdd = addFolder,
@@ -323,6 +333,28 @@ fun GalleryScreen(
                                 onClick = {
                                     focus.clearFocus()
                                     onOpen(videos, index)
+                                },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    popover = Popover(bounds[v.id] ?: Rect.Zero) { dismiss ->
+                                        PopoverLabel(v.name)
+                                        PopoverItem(
+                                            "Add to collection\u2026",
+                                            leading = { GlyphIcon(Glyph.FOLDER, Hc.Ink, size = 18.dp) },
+                                            onClick = {
+                                                dismiss()
+                                                sheetFor = v.id
+                                            },
+                                        )
+                                        PopoverItem(
+                                            "Start from here",
+                                            leading = { GlyphIcon(Glyph.SORT, Hc.Ink, size = 18.dp) },
+                                            onClick = {
+                                                dismiss()
+                                                vm.setCustomStart(v.id)
+                                            },
+                                        )
+                                    }
                                 },
                             )
                         }
@@ -413,16 +445,71 @@ fun GalleryScreen(
                             Spacer(Modifier.weight(0.01f))
                             Spacer(Modifier.width(10.dp))
                             Box(Modifier.onGloballyPositioned { sortBounds = it.boundsInRoot() }) {
-                                val custom = settings.sort == SortOrder.NAME
+                                val custom = settings.sort == SortOrder.NAME || settings.sort == SortOrder.CUSTOM
                                 GlassCircle(
                                     onClick = {
                                         popover = Popover(sortBounds) { dismiss ->
                                             PopoverLabel("Sort by")
-                                            SortOrder.values().forEach { o ->
+                                            SortOrder.values().filter { it != SortOrder.CUSTOM }.forEach { o ->
                                                 PopoverItem(o.label, checked = o == settings.sort, onClick = {
                                                     vm.setView(settings.favouritesOnly, o)
                                                     dismiss()
                                                 })
+                                            }
+                                            PopoverDivider()
+                                            PopoverLabel("Custom start")
+                                            val start = library.firstOrNull { it.id == settings.customStart }
+                                            if (start != null) {
+                                                PopoverItem(
+                                                    "From ${monthLabel(start.modified)}",
+                                                    checked = settings.sort == SortOrder.CUSTOM,
+                                                    onClick = {
+                                                        vm.setCustomStart(start.id)
+                                                        dismiss()
+                                                    },
+                                                )
+                                                PopoverItem(
+                                                    if (settings.customOldest) "Runs oldest \u2192 newest" else "Runs newest \u2192 oldest",
+                                                    leading = { GlyphIcon(Glyph.REPEAT, Hc.Ink, size = 17.dp) },
+                                                    onClick = {
+                                                        vm.setCustomStart(start.id, !settings.customOldest)
+                                                        dismiss()
+                                                    },
+                                                )
+                                            }
+                                            PopoverItem(
+                                                "Pick a month\u2026",
+                                                leading = { GlyphIcon(Glyph.SORT, Hc.Ink, size = 17.dp) },
+                                                onClick = {
+                                                    dismiss()
+                                                    popover = Popover(sortBounds) { done ->
+                                                        PopoverLabel("Start the feed from")
+                                                        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                                                            // First video of each month in the chosen direction
+                                                            val byMonth = library
+                                                                .sortedWith(if (settings.customOldest) compareBy<VideoItem> { it.modified } else compareByDescending<VideoItem> { it.modified })
+                                                                .groupBy { monthLabel(it.modified) }
+                                                            byMonth.forEach { (label, vids) ->
+                                                                PopoverItem(
+                                                                    "$label  \u00b7  ${vids.size}",
+                                                                    checked = settings.sort == SortOrder.CUSTOM && start != null && monthLabel(start.modified) == label,
+                                                                    onClick = {
+                                                                        vm.setCustomStart(vids.first().id)
+                                                                        done()
+                                                                    },
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                            if (start == null) {
+                                                Text(
+                                                    "Or long-press any video \u2192 Start from here",
+                                                    color = Hc.Mute,
+                                                    fontSize = 12.sp,
+                                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+                                                )
                                             }
                                         }
                                     },
@@ -458,7 +545,7 @@ fun GalleryScreen(
                     .padding(bottom = with(density) { navBottom.toDp() } + 18.dp),
             ) {
                 FolderIsland(
-                    folders = settings.folders,
+                    folders = settings.folders + collections.map { Folder(COLLECTION_PREFIX + it.id, it.name) },
                     active = settings.activeFolder,
                     unavailable = unavailable,
                     library = library,
@@ -466,12 +553,16 @@ fun GalleryScreen(
                     onSelect = { vm.setActiveFolder(it) },
                     onOpenPanel = { panelOpen = true },
                     onAdd = addFolder,
+                    collectionCount = collections.firstOrNull { COLLECTION_PREFIX + it.id == settings.activeFolder }?.ids?.count { id -> library.any { it.id == id } } ?: 0,
                 )
             }
 
             if (panelOpen) {
                 FolderPanel(
                     folders = settings.folders,
+                    collections = collections,
+                    onEditCollection = { editing = it },
+                    onNewCollection = { vm.createCollection(it) },
                     active = settings.activeFolder,
                     unavailable = unavailable,
                     library = library,
@@ -490,9 +581,41 @@ fun GalleryScreen(
             }
 
             PopoverLayer(popover) { popover = null }
+
+            sheetFor?.let { id ->
+                CollectionSheet(
+                    videoId = id,
+                    collections = collections,
+                    accent = accent,
+                    navBottom = with(density) { navBottom.toDp() },
+                    onToggle = { vm.toggleInCollection(it, id) },
+                    onCreate = { vm.createCollection(it, id) },
+                    onClose = { sheetFor = null },
+                )
+            }
+            editing?.let { c ->
+                CollectionEditDialog(
+                    collection = c,
+                    accent = accent,
+                    onRename = {
+                        vm.renameCollection(c.id, it)
+                        editing = null
+                    },
+                    onDelete = {
+                        vm.deleteCollection(c.id)
+                        editing = null
+                    },
+                    onClose = { editing = null },
+                )
+            }
         }
     }
 }
+
+private val monthFormat = java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault())
+
+/** "Apr 2026" for a file's modified time. */
+internal fun monthLabel(ms: Long): String = monthFormat.format(java.util.Date(ms))
 
 // ============================================================== header pieces
 
@@ -785,6 +908,7 @@ private fun Thumb(
     enterDelay: Int,
     modifier: Modifier,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
 ) {
     val bmp = rememberCover(v, loader, thumbVersion)
     // Have the 0:00 frame ready before a tap, so the opening grows a real frame straight away
@@ -829,10 +953,12 @@ private fun Thumb(
             translationY = (1f - enter.value) * 28.dp.toPx()
         },
         onClick = onClick,
+        onLongClick = onLongClick,
     )
 }
 
 /** The look of one grid tile, separate from loading, so it can be previewed and screenshotted. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun TileVisual(
     cover: android.graphics.Bitmap?,
@@ -848,6 +974,7 @@ internal fun TileVisual(
     /** Exact height (rows of the Auto shape, animated shape changes); null uses [ratio]. */
     height: Dp? = null,
     onClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
 ) {
     val small = columns >= 3
     val shape = RoundedCornerShape(radius)
@@ -859,7 +986,7 @@ internal fun TileVisual(
             .then(if (height != null) Modifier.height(height) else Modifier.aspectRatio(ratio))
             .clip(shape)
             .background(Hc.Surface)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .combinedClickable(interactionSource = interaction, indication = null, onLongClick = onLongClick, onClick = onClick),
     ) {
         if (cover == null && strip == null) Shimmer(Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha() }) {
@@ -954,6 +1081,7 @@ internal fun FolderIsland(
     onSelect: (String) -> Unit,
     onOpenPanel: () -> Unit,
     onAdd: () -> Unit,
+    collectionCount: Int = 0,
 ) {
     val haze = LocalHaze.current
     val shape = RoundedCornerShape(28.dp)
@@ -1000,7 +1128,7 @@ internal fun FolderIsland(
             else -> {
                 // Too many for pills: one button showing the current folder, opening the panel
                 val name = folders.firstOrNull { it.uri == active }?.name ?: "All videos"
-                val count = if (active.isEmpty()) library.size else library.count { it.folder == active }
+                val count = if (active.isEmpty()) library.size else if (active.startsWith(COLLECTION_PREFIX)) collectionCount else library.count { it.folder == active }
                 Row(
                     Modifier
                         .fillMaxHeight()
@@ -1055,6 +1183,9 @@ internal fun IslandPills(
 @Composable
 private fun FolderPanel(
     folders: List<Folder>,
+    collections: List<com.localshorts.app.data.VideoCollection>,
+    onEditCollection: (com.localshorts.app.data.VideoCollection) -> Unit,
+    onNewCollection: (String) -> Unit,
     active: String,
     unavailable: Set<String>,
     library: List<VideoItem>,
@@ -1071,6 +1202,8 @@ private fun FolderPanel(
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f)) }
     var filter by remember { mutableStateOf("") }
+    var naming by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
     val byFolder = remember(library) { library.groupBy { it.folder } }
     val shown = folders.filter { filter.isBlank() || it.name.contains(filter.trim(), ignoreCase = true) }
 
@@ -1174,11 +1307,66 @@ private fun FolderPanel(
                         thumbVersion,
                     ) { onSelect(f.uri) }
                 }
+                // ---- collections: in-app groups, long-press to rename or delete
+                item(key = "col-header", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().padding(start = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Collections", style = LocalLook.current.headline.copy(fontSize = 24.sp, color = Hc.Ink), modifier = Modifier.weight(1f))
+                            Row(
+                                Modifier
+                                    .height(36.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Color(0x1AFFFFFF))
+                                    .clickable { naming = !naming }
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("New", color = Hc.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        if (naming) {
+                            Spacer(Modifier.height(10.dp))
+                            NameField(newName, "Collection name", accent, { newName = it }, onDone = {
+                                if (newName.isNotBlank()) {
+                                    onNewCollection(newName.trim())
+                                    newName = ""
+                                    naming = false
+                                }
+                            })
+                        } else if (collections.isEmpty()) {
+                            Text(
+                                "Group videos under your own names. Long-press a video, or use \u22ef in the player, to add it.",
+                                color = Hc.Mute,
+                                fontSize = 12.5.sp,
+                                lineHeight = 17.sp,
+                                modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+                            )
+                        }
+                    }
+                }
+                items(collections.size, key = { "c-" + collections[it].id }) { i ->
+                    val c = collections[i]
+                    val vids = library.filter { it.id in c.ids }
+                    FolderCard(
+                        c.name,
+                        vids.size,
+                        vids,
+                        null,
+                        active == COLLECTION_PREFIX + c.id,
+                        accent,
+                        loader,
+                        thumbVersion,
+                        onLongClick = { onEditCollection(c) },
+                    ) { onSelect(COLLECTION_PREFIX + c.id) }
+                }
             }
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FolderCard(
     name: String,
@@ -1189,6 +1377,7 @@ private fun FolderCard(
     accent: Color,
     loader: ThumbnailLoader,
     thumbVersion: Int,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -1197,7 +1386,7 @@ private fun FolderCard(
     Column(
         Modifier
             .pressScale(interaction, 0.96f)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .combinedClickable(interactionSource = interaction, indication = null, onLongClick = onLongClick, onClick = onClick),
     ) {
         Box(
             Modifier
@@ -1249,6 +1438,7 @@ internal fun EmptyState(
     scanning: Boolean,
     searching: Boolean,
     favourites: Boolean,
+    collection: Boolean = false,
     lost: Boolean,
     accent: Color,
     onAdd: () -> Unit,
@@ -1258,6 +1448,7 @@ internal fun EmptyState(
         scanning -> "Gathering your videos" to "This only takes a moment."
         lost -> "Lost access to this folder" to "Open the folder list and add it again to restore it."
         searching -> "Nothing by that name" to "Try a different word, or clear the search."
+        collection -> "Nothing in this collection" to "Long-press a video, or use \u22ef in the player, to add it here."
         favourites -> "No favourites yet" to "Tap the heart while a video plays to keep it here."
         else -> "Nothing in this folder" to "Videos you add to it will show up here."
     }
