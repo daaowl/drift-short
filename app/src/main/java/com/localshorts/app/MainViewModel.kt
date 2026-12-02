@@ -74,12 +74,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 compareByDescending<VideoItem> { watch[it.id] ?: 0 }.thenByDescending { it.modified },
             )
             SortOrder.CUSTOM -> {
-                val base = if (s.customOldest) list.sortedBy { it.modified } else list.sortedByDescending { it.modified }
-                // Start at the chosen video; if it isn't in this view, start where its date would fall
+                // Latest order, rotated: the chosen video to the end, then the newest down to just before it
+                val base = list.sortedByDescending { it.modified }
                 val start = videos.firstOrNull { it.id == s.customStart }
                 var i = base.indexOfFirst { it.id == s.customStart }
                 if (i < 0 && start != null) {
-                    i = base.indexOfFirst { if (s.customOldest) it.modified >= start.modified else it.modified <= start.modified }
+                    i = base.indexOfFirst { it.modified <= start.modified }
                 }
                 if (i <= 0) base else base.drop(i) + base.take(i)
             }
@@ -152,8 +152,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setTileGaps(on: Boolean) = viewModelScope.launch { hollow.settings.setTileGaps(on) }
     fun setJumpToTop(on: Boolean) = viewModelScope.launch { hollow.settings.setJumpToTop(on) }
     fun setGestures(g: com.localshorts.app.data.Gestures) = viewModelScope.launch { hollow.settings.setGestures(g) }
-    fun setCustomStart(id: String, oldest: Boolean = settings.value.customOldest) =
-        viewModelScope.launch { hollow.settings.setCustomStart(id, oldest) }
+    fun setCustomStart(id: String) = viewModelScope.launch { hollow.settings.setCustomStart(id, false) }
     fun createCollection(name: String, firstVideo: String? = null) =
         viewModelScope.launch { hollow.userData.createCollection(name, firstVideo) }
     fun renameCollection(id: String, name: String) = viewModelScope.launch { hollow.userData.renameCollection(id, name) }

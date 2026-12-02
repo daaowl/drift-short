@@ -468,14 +468,6 @@ fun GalleryScreen(
                                                         dismiss()
                                                     },
                                                 )
-                                                PopoverItem(
-                                                    if (settings.customOldest) "Runs oldest \u2192 newest" else "Runs newest \u2192 oldest",
-                                                    leading = { GlyphIcon(Glyph.REPEAT, Hc.Ink, size = 17.dp) },
-                                                    onClick = {
-                                                        vm.setCustomStart(start.id, !settings.customOldest)
-                                                        dismiss()
-                                                    },
-                                                )
                                             }
                                             PopoverItem(
                                                 "Pick a month\u2026",
@@ -487,7 +479,7 @@ fun GalleryScreen(
                                                         Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                                                             // First video of each month in the chosen direction
                                                             val byMonth = library
-                                                                .sortedWith(if (settings.customOldest) compareBy<VideoItem> { it.modified } else compareByDescending<VideoItem> { it.modified })
+                                                                .sortedByDescending { it.modified }
                                                                 .groupBy { monthLabel(it.modified) }
                                                             byMonth.forEach { (label, vids) ->
                                                                 PopoverItem(
