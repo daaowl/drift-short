@@ -147,7 +147,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Up to this many folders show as pills in the island; more switch to a "current folder" button. */
-private const val ISLAND_PILL_LIMIT = 4
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -1102,7 +1101,8 @@ internal fun FolderIsland(
                     Text("Add a folder", color = onAccent(accent), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            folders.size <= ISLAND_PILL_LIMIT -> {
+            else -> {
+                // Pills for any number of folders and collections: the row slides sideways
                 // Pills: All + each folder, with the same sliding highlight as the filters
                 val names = listOf("" to "All") + folders.map { it.uri to it.name }
                 val selected = names.indexOfFirst { it.first == active }.coerceAtLeast(0)
@@ -1115,31 +1115,6 @@ internal fun FolderIsland(
                     ) { onSelect(names[it].first) }
                     Spacer(Modifier.width(4.dp))
                     IslandButton(onOpenPanel, "All folders") { GlyphIcon(Glyph.GRID, Color.White, size = 18.dp) }
-                }
-            }
-            else -> {
-                // Too many for pills: one button showing the current folder, opening the panel
-                val name = folders.firstOrNull { it.uri == active }?.name ?: "All videos"
-                val count = if (active.isEmpty()) library.size else if (active.startsWith(COLLECTION_PREFIX)) collectionCount else library.count { it.folder == active }
-                Row(
-                    Modifier
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(22.dp))
-                        .clickable(onClickLabel = "Choose folder", onClick = onOpenPanel)
-                        .padding(start = 8.dp, end = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape).background(Color.White),
-                        contentAlignment = Alignment.Center,
-                    ) { GlyphIcon(Glyph.FOLDER, INK_ON_WHITE, size = 17.dp) }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.widthIn(max = 200.dp)) {
-                        Text(name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("$count videos · ${folders.size} folders", color = Color(0xC7FFFFFF), fontSize = 11.sp, maxLines = 1)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, tint = Color(0xC7FFFFFF), modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -1166,7 +1141,14 @@ internal fun IslandPills(
     modifier: Modifier,
     onSelect: (Int) -> Unit,
 ) {
-    Box(modifier.fillMaxHeight().horizontalScroll(rememberScrollState())) {
+    val scroll = rememberScrollState()
+    // Keep the chosen pill in view when there are more than fit (roughly, by its share of the row)
+    LaunchedEffect(selected, labels.size, scroll.maxValue) {
+        if (scroll.maxValue > 0 && labels.size > 1) {
+            scroll.animateScrollTo((scroll.maxValue * selected / (labels.size - 1f)).toInt())
+        }
+    }
+    Box(modifier.fillMaxHeight().horizontalScroll(scroll)) {
         SlidingSegments(labels, selected, accent, cornerRadius = 22.dp, textSize = 13.5f, inactive = Color.White, padH = 15.dp, maxSegment = 140.dp, pill = Color.White, onPill = INK_ON_WHITE, onSelect = onSelect)
     }
 }
