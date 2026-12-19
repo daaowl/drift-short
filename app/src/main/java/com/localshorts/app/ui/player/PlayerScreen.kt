@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.provider.Settings as SystemSettings
 import android.graphics.Bitmap
+import android.util.Rational
 import android.view.TextureView
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -104,7 +105,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import com.localshorts.app.MainActivity
 import com.localshorts.app.MainViewModel
+import com.localshorts.app.PipSource
 import com.localshorts.app.data.EndBehavior
 import com.localshorts.app.data.InfoStyle
 import com.localshorts.app.data.SPEEDS
@@ -130,6 +133,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Settling animation after a swipe is released. Never affects how the page follows the finger. */
 fun settleSpec(t: TransitionSpeed): AnimationSpec<Float> = when (t) {
@@ -253,7 +257,10 @@ fun PlayerScreen(
             controlsShown = false
         }
     }
-    val showControls = entered && !closing && controlsShown && !editing
+    // Picture in picture: only the video shows in the small window
+    val host = context as? MainActivity
+    val inPip = host?.inPip?.value ?: false
+    val showControls = entered && !closing && controlsShown && !editing && !inPip
 
     // Brightness / volume HUD
     var hud by remember { mutableStateOf<Pair<Glyph, Float>?>(null) }
@@ -285,6 +292,31 @@ fun PlayerScreen(
             }
         } else {
             onClose(id)
+        }
+    }
+
+    val canPip by rememberUpdatedState(entered && !closing && !editing)
+    DisposableEffect(host) {
+        val src = object : PipSource {
+            override fun aspect(): Rational? {
+                val s = coordinator.videoSize.value
+                if (s.width <= 0 || s.height <= 0) return null
+                return Rational((s.width * s.pixelWidthHeightRatio).roundToInt().coerceAtLeast(1), s.height)
+            }
+            override fun isPlaying() = coordinator.playing.value
+            override fun togglePlay() = coordinator.toggle()
+            override fun canEnter() = canPip
+            override fun onDismissed() = coordinator.pause()
+        }
+        host?.pipSource = src
+        onDispose { if (host?.pipSource === src) host.pipSource = null }
+    }
+    LaunchedEffect(videoSize, playing, canPip) { host?.updatePip() }
+    LaunchedEffect(inPip) {
+        if (inPip) {
+            popover = null
+            collectionSheet = null
+            hud = null
         }
     }
 
@@ -575,7 +607,7 @@ fun PlayerScreen(
 
         // Bottom: details island / action stack (stay up, slide down when the seek bar hides),
         // then the auto-hiding seek block. Everything is transparent over the video.
-        if (current != null && !editing) {
+        if (current != null && !editing && !inPip) {
             val navBottom = with(density) { WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp() }
             val info = settings.playerInfo && entered && !closing
             val island = settings.infoStyle == InfoStyle.ISLAND
@@ -610,6 +642,7 @@ fun PlayerScreen(
                             accent = accent,
                             onFavourite = { vm.toggleFavourite(current.id) },
                             landscape = landscape,
+                            onPip = { host?.enterPip(fromButton = true) },
                             onRotate = {
                                 landscape = !landscape
                                 poke++
@@ -1098,6 +1131,7 @@ private fun ActionStack(
     accent: Color,
     onFavourite: () -> Unit,
     landscape: Boolean,
+    onPip: () -> Unit,
     onRotate: () -> Unit,
     onThumbnail: () -> Unit,
     onSpeed: () -> Unit,
@@ -1112,6 +1146,9 @@ private fun ActionStack(
                 tint = if (favourite) accent else Color.White,
                 modifier = Modifier.size(19.dp),
             )
+        }
+        ActionCircle("Picture-in-picture", onPip) {
+            GlyphIcon(Glyph.PIP, Color.White, size = 19.dp)
         }
         ActionCircle(if (landscape) "Rotate back upright" else "Rotate to landscape", onRotate) {
             GlyphIcon(Glyph.ROTATE, if (landscape) accent else Color.White, size = 19.dp)

@@ -151,6 +151,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setBackdrop(b: Backdrop) = viewModelScope.launch { hollow.settings.setBackdrop(b) }
     fun setTileGaps(on: Boolean) = viewModelScope.launch { hollow.settings.setTileGaps(on) }
     fun setJumpToTop(on: Boolean) = viewModelScope.launch { hollow.settings.setJumpToTop(on) }
+    fun setPip(on: Boolean) = viewModelScope.launch { hollow.settings.setPip(on) }
     fun setGestures(g: com.localshorts.app.data.Gestures) = viewModelScope.launch { hollow.settings.setGestures(g) }
     fun setCustomStart(id: String) = viewModelScope.launch { hollow.settings.setCustomStart(id, false) }
     fun createCollection(name: String, firstVideo: String? = null) =

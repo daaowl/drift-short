@@ -129,6 +129,8 @@ data class Settings(
     /** Custom start sort: the video the feed starts from, and the order it runs in (Latest or Oldest). */
     val customStart: String = "",
     val customOldest: Boolean = false,
+    /** Leaving the app with a video playing shrinks it into a small floating window. */
+    val pip: Boolean = true,
     val loaded: Boolean = false,
 )
 

@@ -50,6 +50,7 @@ class SettingsRepository(private val context: Context) {
     private val kCustomOldest = booleanPreferencesKey("custom_oldest")
     private val kgSeekZone = floatPreferencesKey("g_seek_zone")
     private val kgSeekRange = intPreferencesKey("g_seek_range")
+    private val kPip = booleanPreferencesKey("pip")
 
     val flow: Flow<Settings> = context.settingsStore.data.map { p -> read(p) }
 
@@ -82,6 +83,7 @@ class SettingsRepository(private val context: Context) {
         jumpToTop = p[kJump] ?: false,
         customStart = p[kCustomStart] ?: "",
         customOldest = p[kCustomOldest] ?: false,
+        pip = p[kPip] ?: true,
         gestures = Gestures(
             pauseMiddleOnly = p[kgPauseMid] ?: true,
             pauseBand = (p[kgPauseBand] ?: 0.5f).coerceIn(0.2f, 0.9f),
@@ -121,6 +123,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBackdrop(b: Backdrop) = context.settingsStore.edit { it[kBackdrop] = b.name }
     suspend fun setTileGaps(on: Boolean) = context.settingsStore.edit { it[kGaps] = on }
     suspend fun setJumpToTop(on: Boolean) = context.settingsStore.edit { it[kJump] = on }
+    suspend fun setPip(on: Boolean) = context.settingsStore.edit { it[kPip] = on }
     suspend fun setCustomStart(id: String, oldest: Boolean) = context.settingsStore.edit {
         it[kCustomStart] = id
         it[kCustomOldest] = oldest

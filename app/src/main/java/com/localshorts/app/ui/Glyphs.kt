@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Small stroke icons that are not in the core Material icon set, drawn on a 24-unit grid. */
-enum class Glyph { FOLDER, SORT, GRID, SUN, VOLUME, DOTS, IMAGE, LOCK, INFO, SPEED, REPEAT, NEXT, STOP, PALETTE, PLAY, HAND, ROTATE }
+enum class Glyph { FOLDER, SORT, GRID, SUN, VOLUME, DOTS, IMAGE, LOCK, INFO, SPEED, REPEAT, NEXT, STOP, PALETTE, PLAY, HAND, ROTATE, PIP }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifier) {
@@ -121,6 +121,11 @@ fun GlyphIcon(glyph: Glyph, tint: Color, size: Dp = 22.dp, modifier: Modifier = 
             }
             Glyph.STOP -> {
                 drawRoundRect(tint, p(6.5f, 6.5f), Size(11f * u, 11f * u), CornerRadius(2f * u))
+            }
+            Glyph.PIP -> {
+                // A screen with a small window tucked into its lower-right corner
+                drawRoundRect(tint, p(3f, 5f), Size(18f * u, 14f * u), CornerRadius(2.5f * u), style = stroke)
+                drawRoundRect(tint, p(11.5f, 11.5f), Size(7f * u, 5f * u), CornerRadius(1.2f * u))
             }
             Glyph.ROTATE -> {
                 // A phone tipped on its side, with a curved arrow turning it

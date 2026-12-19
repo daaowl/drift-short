@@ -130,6 +130,7 @@ fun HollowRoot(vm: MainViewModel, activity: MainActivity) {
     LaunchedEffect(settings.loaded, settings.lock) {
         if (settings.loaded) activity.setLockEnabled(settings.lock)
     }
+    LaunchedEffect(settings.pip) { activity.autoPip = settings.pip }
 
     HollowTheme(accent = Color(settings.accent), look = settings.look) {
         Box(Modifier.fillMaxSize().background(if (session != null) Color.Black else Hc.Bg)) {

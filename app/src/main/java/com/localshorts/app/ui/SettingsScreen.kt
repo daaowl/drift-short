@@ -458,6 +458,8 @@ private fun Playback(vm: MainViewModel, s: Settings) {
         }
     }
 
+    PictureInPicture(vm, s)
+
     Header("Video details")
     Group(padded = true) {
         LabeledControl("Style") {
@@ -469,6 +471,59 @@ private fun Playback(vm: MainViewModel, s: Settings) {
         SwitchRow("Show details and buttons", null, s.playerInfo, accent) { vm.setPlayerInfo(it) }
     }
     Footnote("Island keeps the title and details in a small card on screen. Classic shows them above the seek bar. The i button in the player toggles them.")
+}
+
+@Composable
+private fun PictureInPicture(vm: MainViewModel, s: Settings) {
+    val accent = LocalAccent.current
+    val activity = LocalContext.current as? MainActivity ?: return
+    val supported = remember { activity.pipSupported() }
+    // Re-read the Android permission whenever we come back, e.g. from its settings page
+    var allowed by remember { mutableStateOf(activity.pipAllowed()) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) allowed = activity.pipAllowed()
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+
+    Header("Picture-in-picture")
+    Group {
+        SwitchRow(
+            "Keep playing in a small window",
+            "Go home or switch apps with a video playing and it floats on top",
+            s.pip && supported,
+            accent,
+            padded = true,
+        ) { if (supported) vm.setPip(it) }
+        if (supported) {
+            Divider(inset = 16.dp)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { activity.openPipSettings() }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Android permission", color = Hc.Ink, fontSize = 15.sp)
+                    Text(
+                        if (allowed) "Allowed" else "Off. Tap to allow it for Hollow",
+                        color = if (allowed) Hc.Mute else accent,
+                        fontSize = 12.5.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Hc.Mute)
+            }
+        }
+    }
+    Footnote(
+        if (!supported) "This phone doesn't support picture-in-picture."
+        else "The button in the player shrinks a video any time. Play and pause from the small window; tap it to come back full screen.",
+    )
 }
 
 @Composable
