@@ -158,6 +158,8 @@ fun PlayerScreen(
     onFirstFrame: (String) -> Unit,
     onClose: (currentId: String) -> Unit,
     frameGrab: FrameGrab? = null,
+    /** Opened from the gallery's "Choose thumbnail": go straight to the frame picker, and back to the grid after. */
+    editOnOpen: Boolean = false,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -246,6 +248,7 @@ fun PlayerScreen(
     val collections by vm.collections.collectAsState()
     var collectionSheet by remember { mutableStateOf<String?>(null) }
     var editReturnMs by remember { mutableLongStateOf(0L) }
+    var editWasPlaying by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
     var poke by remember { mutableIntStateOf(0) }
     var controlsShown by remember { mutableStateOf(true) }
@@ -320,12 +323,37 @@ fun PlayerScreen(
         }
     }
 
+    fun startEditing(id: String) {
+        popover = null
+        editReturnMs = coordinator.positionNow()
+        editWasPlaying = coordinator.playing.value
+        coordinator.pause()
+        val o = vm.thumbStore.override(id)
+        if (o >= 0) coordinator.seekToMs(o)
+        editing = true
+    }
+
+    /** Leaves the frame picker: back to the grid if it was opened from there, else keep watching. */
+    fun finishEditing(restore: Boolean) {
+        editing = false
+        if (editOnOpen) {
+            close()
+            return
+        }
+        if (restore) coordinator.seekToMs(editReturnMs)
+        if (editWasPlaying) coordinator.resume()
+        poke++
+    }
+
+    LaunchedEffect(entered) {
+        // Opened just to pick a frame: stay silent and still while the video grows in
+        if (editOnOpen && !entered) coordinator.pause()
+        if (entered && editOnOpen && !editing) videos.getOrNull(dominant)?.let { startEditing(it.id) }
+    }
+
     BackHandler {
         when {
-            editing -> {
-                coordinator.seekToMs(editReturnMs)
-                editing = false
-            }
+            editing -> finishEditing(restore = true)
             popover != null -> popover = null
             else -> close()
         }
@@ -576,11 +604,7 @@ fun PlayerScreen(
                                         leading = { GlyphIcon(Glyph.IMAGE, Hc.Ink, size = 18.dp) },
                                         onClick = {
                                             dismiss()
-                                            editReturnMs = coordinator.positionNow()
-                                            coordinator.pause()
-                                            val o = vm.thumbStore.override(current.id)
-                                            if (o >= 0) coordinator.seekToMs(o)
-                                            editing = true
+                                            startEditing(current.id)
                                         },
                                     )
                                     if (vm.thumbStore.hasOverride(current.id)) {
@@ -761,17 +785,14 @@ fun PlayerScreen(
                 onSave = {
                     vm.setThumbOverride(current.id, coordinator.positionNow())
                     Toast.makeText(context, "Thumbnail updated", Toast.LENGTH_SHORT).show()
-                    editing = false
+                    finishEditing(restore = true)
                 },
                 onReset = {
                     vm.resetThumbOverride(current.id)
                     Toast.makeText(context, "Thumbnail reset to default", Toast.LENGTH_SHORT).show()
-                    editing = false
+                    finishEditing(restore = true)
                 },
-                onCancel = {
-                    coordinator.seekToMs(editReturnMs)
-                    editing = false
-                },
+                onCancel = { finishEditing(restore = true) },
             )
         }
 

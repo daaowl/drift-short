@@ -54,7 +54,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private class PlayerSession(val list: List<VideoItem>, val start: Int, val from: Rect?)
+private class PlayerSession(val list: List<VideoItem>, val start: Int, val from: Rect?, val editThumb: Boolean = false)
 
 private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val Standard = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -139,12 +139,12 @@ fun HollowRoot(vm: MainViewModel, activity: MainActivity) {
                 activity = activity,
                 gridState = gridState,
                 bounds = bounds,
-                onOpen = { list, index ->
+                onOpen = { list, index, editThumb ->
                     if (session == null) {
                         val v = list[index]
                         val r = bounds[v.id]
                         val visible = gridState.layoutInfo.visibleItemsInfo.any { it.key == v.id }
-                        session = PlayerSession(list, index, if (visible) r else null)
+                        session = PlayerSession(list, index, if (visible) r else null, editThumb)
                     }
                 },
                 onSettings = { showSettings = true },
@@ -334,12 +334,14 @@ private fun PlayerHost(
                 onFirstFrame = { id -> if (id == session.list[session.start].id) startRendered = true },
                 onClose = close,
                 frameGrab = frameGrab,
+                editOnOpen = session.editThumb,
             )
             if (motion.growFromTile) {
                 // The growing picture: the frame on screen (closing) or the 0:00 frame (opening),
                 // with the tile's thumbnail blended over it only near the tile.
                 val base = if (closing) grabbed ?: startFrame else startFrame
-                val tileImage = if (motion.fromPreview) startFrame else tileCover
+                // A tile with a custom thumbnail shows that picture, not the moving preview
+                val tileImage = if (motion.fromPreview && !vm.thumbStore.hasOverride(coverVideo.id)) startFrame else tileCover
                 Box(
                     Modifier
                         .fillMaxSize()

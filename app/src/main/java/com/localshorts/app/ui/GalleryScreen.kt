@@ -155,7 +155,8 @@ fun GalleryScreen(
     activity: MainActivity,
     gridState: LazyGridState,
     bounds: MutableMap<String, Rect>,
-    onOpen: (list: List<VideoItem>, index: Int) -> Unit,
+    /** [editThumb] opens the video straight into the thumbnail frame picker. */
+    onOpen: (list: List<VideoItem>, index: Int, editThumb: Boolean) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -316,7 +317,8 @@ fun GalleryScreen(
                                 v = v,
                                 loader = vm.thumbs,
                                 thumbVersion = thumbVersion,
-                                preview = settings.previews,
+                                // A custom thumbnail wins over the moving preview, or it would never show
+                                preview = settings.previews && !vm.thumbStore.hasOverride(v.id),
                                 warmStart = settings.openStyle != OpenStyle.YOUTUBE,
                                 columns = cols,
                                 ratio = 1f,
@@ -331,7 +333,7 @@ fun GalleryScreen(
                                     .onGloballyPositioned { bounds[v.id] = it.boundsInRoot() },
                                 onClick = {
                                     focus.clearFocus()
-                                    onOpen(videos, index)
+                                    onOpen(videos, index, false)
                                 },
                                 onLongClick = {
                                     haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
@@ -345,6 +347,25 @@ fun GalleryScreen(
                                                 sheetFor = v.id
                                             },
                                         )
+                                        PopoverItem(
+                                            "Choose thumbnail\u2026",
+                                            leading = { GlyphIcon(Glyph.IMAGE, Hc.Ink, size = 18.dp) },
+                                            onClick = {
+                                                dismiss()
+                                                focus.clearFocus()
+                                                onOpen(videos, index, true)
+                                            },
+                                        )
+                                        if (vm.thumbStore.hasOverride(v.id)) {
+                                            PopoverItem(
+                                                "Reset thumbnail",
+                                                leading = { GlyphIcon(Glyph.REPEAT, Hc.Ink, size = 18.dp) },
+                                                onClick = {
+                                                    dismiss()
+                                                    vm.resetThumbOverride(v.id)
+                                                },
+                                            )
+                                        }
                                         PopoverItem(
                                             "Start from here",
                                             leading = { GlyphIcon(Glyph.SORT, Hc.Ink, size = 18.dp) },
