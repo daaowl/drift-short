@@ -85,6 +85,13 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Upload Memories APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Memories-debug-apk
+          path: memories/build/outputs/apk/debug/memories-debug.apk
+          if-no-files-found: error
+
       - name: Publish as the latest download
         if: github.ref == 'refs/heads/main'
         shell: bash
@@ -92,6 +99,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Hollow.apk
+          cp memories/build/outputs/apk/debug/memories-debug.apk Memories.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Hollow.apk --target "$GITHUB_SHA" --prerelease \
+          gh release create latest Hollow.apk Memories.apk --target "$GITHUB_SHA" --prerelease \
             --title "Hollow latest build" --notes "Built from ${GITHUB_SHA::7}. Install over the previous version."

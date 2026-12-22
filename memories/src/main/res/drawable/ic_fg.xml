@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An instant photo with a heart on it and an orange date stamp in the corner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:rotation="-7" android:pivotX="54" android:pivotY="54">
+        <path android:fillColor="#F7EFF3" android:pathData="M36,30h36a3,3 0 0 1 3,3v43a3,3 0 0 1 -3,3h-36a3,3 0 0 1 -3,-3v-43a3,3 0 0 1 3,-3z" />
+        <path android:fillColor="#3A2A40" android:pathData="M37,34h34v32h-34z" />
+        <path android:fillColor="#F2688B" android:pathData="M54,60.5C48,56 44.5,52.6 44.5,48.2C44.5,45.2 46.8,43 49.6,43C51.4,43 53,43.9 54,45.4C55,43.9 56.6,43 58.4,43C61.2,43 63.5,45.2 63.5,48.2C63.5,52.6 60,56 54,60.5z" />
+        <path android:fillColor="#FF8A3D" android:pathData="M57,70h4v3h-4zM62.5,70h3v3h-3zM67,70h4v3h-4z" />
+    </group>
+</vector>

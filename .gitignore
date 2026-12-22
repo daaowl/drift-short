@@ -6,3 +6,4 @@ local.properties
 /gradlew
 /gradlew.bat
 /gradle/
+/memories/src/test/snapshots/

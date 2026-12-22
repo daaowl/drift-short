@@ -17,3 +17,11 @@ gradle wrapper --gradle-version 8.7
 
 ## Stack
 Kotlin, Jetpack Compose (Material 3), Media3 ExoPlayer, DataStore, Storage Access Framework. minSdk 26, targetSdk 34.
+
+# Memories
+
+A second, separate app in this repo (`memories/`): a private diary for two. Each memory has a date, photos, a place, a note and a kind (date, first time, trip...). It also has a days-together counter, "on this day", search, an app lock, and backup and restore as a zip.
+
+It has no internet permission, so everything stays on the phone. Photos are copied in at full quality, so deleting one from the gallery doesn't break a memory.
+
+CI builds it alongside Hollow as **Memories-debug-apk**. Locally: `./gradlew :memories:assembleDebug`.

@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Hollow"
 include(":app")
+include(":memories")
